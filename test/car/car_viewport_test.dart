@@ -4,6 +4,11 @@ import 'package:pure_live/core/car/widgets/car_viewport.dart';
 
 void main() {
   testWidgets('CarViewport reserves minimum vehicle bar insets and deducts them from IME', (tester) async {
+    tester.view.physicalSize = const Size(1413, 1333);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     MediaQueryData? innerMediaQuery;
     Rect? childRect;
     final childKey = GlobalKey();
