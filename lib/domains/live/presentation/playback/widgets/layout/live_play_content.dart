@@ -17,6 +17,8 @@ import 'package:pure_live/domains/live/presentation/playback/widgets/resolution_
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/portrait_fullscreen_interaction.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/car/car_grid_policy.dart';
 
 enum LivePlayNormalLayoutKind { portraitStack, landscapeStack, desktopSplit }
 
@@ -237,7 +239,9 @@ class LivePlayNormalLayout extends StatelessWidget {
   Widget _buildDesktopSplit(BuildContext context, BoxConstraints constraints) {
     final maxWidth = constraints.maxWidth;
     final maxHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : 0.0;
-    final panelWidth = (maxWidth * 0.34).clamp(300.0, 400.0);
+    final panelWidth = CarConfig.isCar
+        ? CarGridPolicy.liveRoomPanelWidth(maxWidth)
+        : (maxWidth * 0.34).clamp(300.0, 400.0);
     final double videoWidth;
     if (_sourceAspectRatio < 1) {
       // A portrait programme is taller than it is wide. Deriving the video
@@ -771,13 +775,13 @@ class LivePlayContent extends StatelessWidget {
             sourceAspectRatio: manager.currentPresentationAspectRatio,
             adaptivePortraitHeight: settings.enablePortraitStreamAdaptation.v && settings.portraitAdaptiveHeight.v,
             portraitLayoutMode: layoutMode,
-            splitBySourceOrientation: PlatformUtils.isAndroid,
+            splitBySourceOrientation: PlatformUtils.isAndroid && !CarConfig.isCar,
             landscapeDanmakuHeight: settings.landscapeDanmakuHeight.v,
             onEnterLandscapeFullscreen: () {
               final videoController = controller.state.value.player.videoController;
               if (videoController != null) unawaited(videoController.enterLandscapeFullScreen());
             },
-            onEnterPortraitFullscreen: PlatformUtils.isAndroid
+            onEnterPortraitFullscreen: PlatformUtils.isAndroid && !CarConfig.isCar
                 ? () {
                     final videoController = controller.state.value.player.videoController;
                     if (videoController != null) unawaited(videoController.enterPortraitFullScreen());

@@ -2652,5 +2652,12 @@
   "player_pause": "暂停",
   "player_back_to_room": "回到直播间",
   "account_email_undisclosed": "未公开邮箱",
-  "live_sc_read_failed": "SC读取失败"
+  "live_sc_read_failed": "SC读取失败",
+  "car_settings": "车机适配",
+  "car_ui_scale": "车机界面缩放",
+  "car_ui_scale_subtitle": "针对 160dpi 车机大屏全局等比缩放字体、图标与触控热区",
+  "car_duck_on_navigation": "车机导航播报压低音量",
+  "car_duck_on_navigation_subtitle": "关闭适配头枕独立播报；开启则在全车混音播报时将直播压低至 35%",
+  "car_stereo_downmix": "双声道立体声安全下混",
+  "car_stereo_downmix_subtitle": "将杜比/5.1 多声道音频下混为立体声，防止车载功放通路无声"
 }

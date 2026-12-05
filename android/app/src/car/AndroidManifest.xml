@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+  <application>
+    <activity
+      android:name=".MainActivity"
+      android:screenOrientation="sensorLandscape"
+      android:supportsPictureInPicture="false"
+      tools:replace="android:supportsPictureInPicture" />
+    <service
+      android:name="com.ryanheise.audioservice.AudioService"
+      tools:node="remove" />
+    <receiver
+      android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+      tools:node="remove" />
+  </application>
+</manifest>

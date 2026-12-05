@@ -5,6 +5,7 @@ import 'package:pure_live/core/index.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:pure_live/domains/account/presentation/auth/utils/firebase_manager.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/core/car/car_config.dart';
 
 class FirebaseAuthControllerBackend {
   const FirebaseAuthControllerBackend();
@@ -90,6 +91,14 @@ class AuthController extends GetxController {
 
   Future<void> startAsyncInit() async {
     if (isConnecting || isClosed) return;
+    if (CarConfig.isCar) {
+      isInitSuccess = false;
+      _setSignedOut(clearMetadata: true);
+      isConnecting = false;
+      isReady = true;
+      update();
+      return;
+    }
 
     final lifecycleGeneration = ++_lifecycleGeneration;
     isConnecting = true;

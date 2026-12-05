@@ -9,7 +9,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-apply(plugin = "com.google.gms.google-services")
+val isCarBuild =
+    providers.gradleProperty("car").orNull?.let { it != "0" && it != "false" }
+        ?: project.hasProperty("car")
+
+if (!isCarBuild) {
+    apply(plugin = "com.google.gms.google-services")
+}
 
 // 加载签名配置
 val keystorePropertiesFile = rootProject.file("key.properties")
@@ -45,17 +51,37 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    packaging {
+        dex {
+            useLegacyPackaging = !isCarBuild
+        }
+        jniLibs {
+            useLegacyPackaging = !isCarBuild
+        }
+    }
     defaultConfig {
         applicationId = "com.mystyle.purelive"
         // ffmpeg_kit_extended_flutter 0.6.2 ships native binaries with an
         // Android API 26 floor. Advertising an older app floor lets installs
         // succeed on devices where the recording engine cannot be loaded.
-        minSdk = 26
-        multiDexEnabled = true 
+        // Zeekr SA8295 car builds raise the floor to Android 9 (API 28).
+        minSdk = if (isCarBuild) 28 else 26
+        multiDexEnabled = true
         targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["appLabel"] = "纯粹直播"
+        manifestPlaceholders["appLabel"] = if (isCarBuild) "纯粹直播 Car" else "纯粹直播"
+    }
+
+    if (isCarBuild) {
+        sourceSets {
+            getByName("release") {
+                manifest.srcFile("src/car/AndroidManifest.xml")
+            }
+            getByName("debug") {
+                manifest.srcFile("src/car/AndroidManifest.xml")
+            }
+        }
     }
 
     signingConfigs {
@@ -65,12 +91,18 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
                 keyPassword = keystoreProperties.getProperty("keyPassword")
                 storeFile = releaseStoreFile
                 storePassword = keystoreProperties.getProperty("storePassword")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
 
     buildTypes {
        release {
+            if (isCarBuild) {
+                applicationIdSuffix = ".car"
+            }
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
@@ -85,6 +117,9 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
               )
         }
        debug {
+            if (isCarBuild) {
+                applicationIdSuffix = ".car"
+            }
             isMinifyEnabled = false
             isShrinkResources = false
         }

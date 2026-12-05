@@ -6,6 +6,8 @@ import 'package:media_core/media_core.dart';
 import 'package:media_core_fullscreen/media_core_fullscreen.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/player/kernel/player_kernel_service.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/car/car_window_service.dart';
 
 @visibleForTesting
 bool supportsOrientationLockForLogicalDisplay(Size logicalDisplaySize) {
@@ -103,17 +105,28 @@ class WindowService {
   }
 
   Future<void> verticalScreen() async {
+    if (CarConfig.isCar) return;
     if (!_canApplyMobileOrientationLock()) return;
     await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   }
 
   Future<void> followSystemOrientation() async {
     if (!(Platform.isAndroid || Platform.isIOS)) return;
+    if (CarConfig.isCar) {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      return;
+    }
     await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]);
   }
 
   Future<void> doEnterFullScreen() async {
     if (kIsWeb) return;
+    if (CarConfig.isCar && Platform.isAndroid && !CarWindowService.instance.state.value.canUseImmersive) {
+      return;
+    }
     // One driver request serves both platform families: the driver performs
     // the desktop window transition (through PureLiveFullscreenWindow, with
     // its frameless guard) and the mobile immersive switch itself.
@@ -133,7 +146,9 @@ class WindowService {
         // 手机退全屏回竖屏:iOS 只解除限制(空数组 = 跟随系统)并不会主动把
         // 已经横着的界面转回来,设备会一直停在横屏。平板等大屏不锁方向
         // (verticalScreen 内部守卫直接跳过),保持自由旋转。
-        await verticalScreen();
+        if (!CarConfig.isCar) {
+          await verticalScreen();
+        }
       }
       await fullscreenDriver.initialize();
       await _applyPresentation(PresentationRequest.normal());

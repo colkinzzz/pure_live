@@ -12,6 +12,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:pure_live/domains/account/presentation/auth/auth_controller.dart';
 import 'package:pure_live/features/backup/backup_controller.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
+import 'package:pure_live/core/car/car_config.dart';
 
 class _FirebaseAuthSessionChanged implements Exception {
   const _FirebaseAuthSessionChanged();
@@ -82,6 +83,7 @@ class FirebaseManager {
   }
 
   Future<void> _initializeOnce() async {
+    if (CarConfig.isCar) return;
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
     await registerWindowsCustomScheme(customScheme, description: 'PureLive Authentication Callback');
   }

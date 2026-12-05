@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:media_core/media_core.dart';
+import 'package:pure_live/core/car/car_audio_focus_driver.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/config/settings_service.dart';
 import 'package:pure_live/core/player/kernel/player_consts.dart';
 import 'package:pure_live/core/player/presentation/fullscreen_window.dart';
 import 'package:pure_live/core/player/presentation/kernel_floating_window_presenter.dart';
@@ -111,6 +115,15 @@ class PlayerKernelService {
     if (!const bool.fromEnvironment('dart.vm.product')) {
       mlog.MediaCoreLog.level = mlog.LogLevel.debug;
     }
-    await MediaSessionBootstrap.attachTo(instance.kernel, config: const MediaSessionConfig.video());
+    if (CarConfig.isCar && Platform.isAndroid) {
+      final carDriver = CarAudioFocusDriver(
+        duckOnNavigation: () => SettingsService.to.player.carDuckOnNavigation.v,
+      );
+      await carDriver.initialize();
+      PlayerKernel.audioDriverFactory = () => carDriver;
+      instance.kernel.attachAudio(carDriver);
+    } else {
+      await MediaSessionBootstrap.attachTo(instance.kernel, config: const MediaSessionConfig.video());
+    }
   }
 }

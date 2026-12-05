@@ -29,6 +29,7 @@ import 'package:pure_live/domains/live/presentation/playback/widgets/video_playe
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/portrait_fullscreen_interaction.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/portrait_playback_picker_dialog.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/local_interaction/local_danmaku_style_editor.dart';
+import 'package:pure_live/core/car/car_config.dart';
 
 @visibleForTesting
 enum TopActionLeadingSlot { back, datetime, battery }
@@ -40,12 +41,16 @@ enum TopActionTrailingSlot { roomHistory, datetime, battery, audioOnly, cast, pi
 /// clock and battery sit beside Back; PiP moves to the opposite corner so the
 /// two groups match the user's visual scanning order.
 @visibleForTesting
-List<TopActionLeadingSlot> resolveTopActionLeadingSlots({required bool fullscreen, required bool android}) {
+List<TopActionLeadingSlot> resolveTopActionLeadingSlots({
+  required bool fullscreen,
+  required bool android,
+  bool car = false,
+}) {
   if (!fullscreen) return const <TopActionLeadingSlot>[];
   return <TopActionLeadingSlot>[
     TopActionLeadingSlot.back,
     if (android) TopActionLeadingSlot.datetime,
-    if (android) TopActionLeadingSlot.battery,
+    if (android && !car) TopActionLeadingSlot.battery,
   ];
 }
 
@@ -56,14 +61,15 @@ List<TopActionTrailingSlot> resolveTopActionTrailingSlots({
   required bool fullscreen,
   required bool android,
   required bool windows,
+  bool car = false,
 }) {
   return <TopActionTrailingSlot>[
     if (fullscreen) TopActionTrailingSlot.roomHistory,
     if (fullscreen && !android) TopActionTrailingSlot.datetime,
-    if (fullscreen && !android) TopActionTrailingSlot.battery,
+    if (fullscreen && !android && !car) TopActionTrailingSlot.battery,
     TopActionTrailingSlot.audioOnly,
     if (android) TopActionTrailingSlot.cast,
-    if (android || windows) TopActionTrailingSlot.pip,
+    if ((android && !car) || windows) TopActionTrailingSlot.pip,
   ];
 }
 
@@ -156,7 +162,7 @@ class VideoControllerPanel extends StatefulWidget {
 }
 
 class _VideoControllerPanelState extends State<VideoControllerPanel> {
-  static const barHeight = 56.0;
+  static double get barHeight => CarConfig.isCar ? CarConfig.carControlBarHeight : 56.0;
   Offset? _lastTapGlobalPosition;
   Offset? _lastTapLocalPosition;
 
@@ -422,6 +428,7 @@ class TopActionBar extends StatelessWidget {
                     for (final slot in resolveTopActionLeadingSlots(
                       fullscreen: GlobalPlayerService.instance.player.fullscreenUI,
                       android: PlatformUtils.isAndroid,
+                      car: CarConfig.isCar,
                     ))
                       switch (slot) {
                         TopActionLeadingSlot.back => BackButton(controller: controller),
@@ -481,6 +488,7 @@ class TopActionBar extends StatelessWidget {
                       fullscreen: GlobalPlayerService.instance.player.fullscreenUI,
                       android: PlatformUtils.isAndroid,
                       windows: PlatformUtils.isWindows,
+                      car: CarConfig.isCar,
                     ))
                       switch (slot) {
                         TopActionTrailingSlot.roomHistory => IconButton(
@@ -1712,7 +1720,9 @@ class ExpandButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final expanded = GlobalPlayerService.instance.player.isSystemFullscreen.value;
+      final expanded =
+          GlobalPlayerService.instance.player.isSystemFullscreen.value ||
+          (CarConfig.isCar && GlobalPlayerService.instance.player.isWindowFullscreen.value);
       return IconButton(
         key: const ValueKey('player-fullscreen-action'),
         tooltip: i18n(fullscreenActionLabelKey(expanded)),

@@ -8,6 +8,7 @@ import 'package:pure_live/domains/live/presentation/favorite/favorite_controller
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
+import 'package:pure_live/core/car/car_config.dart';
 
 class FavoritePage extends GetView<FavoriteController> {
   const FavoritePage({super.key});
@@ -17,7 +18,7 @@ class FavoritePage extends GetView<FavoriteController> {
     return LayoutBuilder(
       builder: (context, constraint) {
         return Obx(() {
-          bool showAction = Get.width <= 680;
+          bool showAction = !CarConfig.isCar && constraint.maxWidth <= 680;
           final availableSitesList = controller.availableFavoriteSites;
           final siteKey = ValueKey(availableSitesList.map((e) => e.id).join('|'));
 

@@ -4,6 +4,7 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/domains/account/presentation/account/bilibili/bilibili_login_qr_code.dart';
 import 'package:pure_live/domains/account/presentation/account/bilibili/qr_login_controller.dart';
 import 'package:remixicon/remixicon.dart';
+import 'package:pure_live/core/car/car_config.dart';
 
 class BiliBiliQRLoginPage extends GetView<BiliBiliQRLoginController> {
   const BiliBiliQRLoginPage({super.key});
@@ -76,10 +77,13 @@ class BiliBiliQRLoginPage extends GetView<BiliBiliQRLoginController> {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            final size = (constraints.maxWidth - 64).clamp(140.0, 180.0).toDouble();
+            final size = CarConfig.isCar
+                ? (constraints.maxWidth - 48).clamp(220.0, CarConfig.carQrSize).toDouble()
+                : (constraints.maxWidth - 64).clamp(140.0, 180.0).toDouble();
             return context.buildModernCard([
-              Padding(
-                padding: const EdgeInsets.all(16),
+              Container(
+                color: Colors.white,
+                padding: EdgeInsets.all(CarConfig.isCar ? 20 : 16),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: BilibiliLoginQrCode(data: controller.qrcodeUrl.value, size: size),

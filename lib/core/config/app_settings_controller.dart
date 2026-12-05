@@ -6,6 +6,8 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/consts/app_consts.dart';
 import 'package:pure_live/core/storage/hive_pref_util.dart';
 import 'package:pure_live/core/consts/platform_ids.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/car/scaled_binding.dart';
 
 class AppSettingsController extends GetxController {
   static const int maxSleepMinutes = 525600;
@@ -22,6 +24,7 @@ class AppSettingsController extends GetxController {
 
   Worker? _refreshRateModeWorker;
   Worker? _realOnlinePlatformsWorker;
+  Worker? _carUiScaleWorker;
 
   static AppRefreshRateMode _legacyRefreshRateMode(Object? enabled) {
     return enabled == true ? AppRefreshRateMode.balanced : AppRefreshRateMode.powerSaving;
@@ -47,7 +50,8 @@ class AppSettingsController extends GetxController {
   final RxInt asmrSleepMinutes = hiveInt('asmrSleepMinutes', 60);
   final RxBool enableRotateScreen = hiveBool('enableRotateScreen', false);
   final RxBool enableScreenKeepOn = hiveBool('enableScreenKeepOn', true);
-  final RxBool enableAutoCheckUpdate = hiveBool('enableAutoCheckUpdate', true);
+  final RxBool enableAutoCheckUpdate = hiveBool('enableAutoCheckUpdate', !CarConfig.isCar);
+  final RxDouble carUiScale = hiveDouble('carUiScale', CarConfig.defaultUiScale);
   final RxBool useGitHubOriginForUpdates = hiveBool('useGitHubOriginForUpdates', false);
   final RxBool enableFullScreenDefault = hiveBool('enableFullScreenDefault', false);
   final RxBool showSplashPage = hiveBool('showSplashPage', true);
@@ -104,6 +108,21 @@ class AppSettingsController extends GetxController {
     }
     _repairRealOnlinePlatforms();
     _realOnlinePlatformsWorker = ever<List<String>>(realOnlinePlatforms, (_) => _repairRealOnlinePlatforms());
+    if (CarConfig.isCar) {
+      final normalizedScale = CarConfig.clampUiScale(carUiScale.v);
+      if (carUiScale.v != normalizedScale) {
+        carUiScale.v = normalizedScale;
+      }
+      ScaledWidgetsFlutterBinding.tryUpdateScaleFactor(normalizedScale);
+      _carUiScaleWorker = ever<double>(carUiScale, (value) {
+        final clamped = CarConfig.clampUiScale(value);
+        if (clamped != value) {
+          carUiScale.v = clamped;
+          return;
+        }
+        ScaledWidgetsFlutterBinding.tryUpdateScaleFactor(clamped);
+      });
+    }
     if (Platform.isAndroid || Platform.isWindows) {
       // Persist the migrated value once so later upgrades no longer depend on
       // the legacy boolean. Existing `true` maps to balanced; a fresh install
@@ -159,6 +178,8 @@ class AppSettingsController extends GetxController {
     _refreshRateModeWorker = null;
     _realOnlinePlatformsWorker?.dispose();
     _realOnlinePlatformsWorker = null;
+    _carUiScaleWorker?.dispose();
+    _carUiScaleWorker = null;
     super.onClose();
   }
 
@@ -211,6 +232,7 @@ class AppSettingsController extends GetxController {
       'savedMenuIds': savedMenuIds.v,
       'enableMultiView': enableMultiView.v,
       'enableNewWindowPlay': enableNewWindowPlay.v,
+      'carUiScale': CarConfig.clampUiScale(carUiScale.v),
     };
   }
 
@@ -228,7 +250,8 @@ class AppSettingsController extends GetxController {
       ),
       'enableRotateScreen': typed<bool>(json['enableRotateScreen'] ?? false),
       'enableScreenKeepOn': typed<bool>(json['enableScreenKeepOn'] ?? true),
-      'enableAutoCheckUpdate': typed<bool>(json['enableAutoCheckUpdate'] ?? true),
+      'enableAutoCheckUpdate': typed<bool>(json['enableAutoCheckUpdate'] ?? !CarConfig.isCar),
+      'carUiScale': CarConfig.clampUiScale(((json['carUiScale'] as num?)?.toDouble() ?? CarConfig.defaultUiScale)),
       'useGitHubOriginForUpdates': typed<bool>(json['useGitHubOriginForUpdates'] ?? false),
       'enableFullScreenDefault': typed<bool>(json['enableFullScreenDefault'] ?? false),
       'showSplashPage': typed<bool>(json['showSplashPage'] ?? true),
@@ -264,6 +287,7 @@ class AppSettingsController extends GetxController {
     savedMenuIds.v = parsed['savedMenuIds'];
     enableMultiView.v = parsed['enableMultiView'];
     enableNewWindowPlay.v = parsed['enableNewWindowPlay'];
+    carUiScale.v = parsed['carUiScale'];
   }
 
   static Map<String, dynamic> extractConfig(Map<String, dynamic>? rootConfig) {
@@ -276,7 +300,8 @@ class AppSettingsController extends GetxController {
       'asmrSleepMinutes': (((app['asmrSleepMinutes'] as num?)?.toInt() ?? 60).clamp(1, maxSleepMinutes)).toInt(),
       'enableRotateScreen': app['enableRotateScreen'] ?? false,
       'enableScreenKeepOn': app['enableScreenKeepOn'] ?? true,
-      'enableAutoCheckUpdate': app['enableAutoCheckUpdate'] ?? true,
+      'enableAutoCheckUpdate': app['enableAutoCheckUpdate'] ?? !CarConfig.isCar,
+      'carUiScale': CarConfig.clampUiScale(((app['carUiScale'] as num?)?.toDouble() ?? CarConfig.defaultUiScale)),
       'useGitHubOriginForUpdates': app['useGitHubOriginForUpdates'] ?? false,
       'enableFullScreenDefault': app['enableFullScreenDefault'] ?? false,
       'showSplashPage': app['showSplashPage'] ?? true,

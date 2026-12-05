@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pure_live/core/platform/platform_utils.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/car/car_window_service.dart';
 
 class MobileManager {
   static Future<void> initialize() async {
@@ -50,6 +52,15 @@ class MobileManager {
           systemNavigationBarIconBrightness: Brightness.dark,
         ),
       );
+
+      if (CarConfig.isCar) {
+        await SystemChrome.setPreferredOrientations([
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+        await CarWindowService.instance.configureViewport();
+        return;
+      }
 
       await SystemChrome.setPreferredOrientations([
         DeviceOrientation.portraitUp,

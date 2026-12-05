@@ -29,6 +29,8 @@ import 'package:pure_live/domains/live/presentation/playback/controllers/live_pl
 import 'package:pure_live/domains/live/presentation/playback/widgets/danmaku/danmaku_message_actions.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/danmaku/danmaku_settings_source.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/portrait_fullscreen_interaction.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/car/car_window_service.dart';
 
 typedef AudioOnlyCallback = Future<void> Function(bool value);
 
@@ -44,9 +46,9 @@ enum PlayerStatus { idle, loading, playing, error, disposed }
 class PlatformHelper {
   static bool get isMobile => Platform.isAndroid || Platform.isIOS;
   static bool get isDesktop => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
-  static bool get supportsBrightness => Platform.isAndroid || Platform.isIOS;
+  static bool get supportsBrightness => (Platform.isAndroid || Platform.isIOS) && !CarConfig.isCar;
   static bool get supportsVolumeController => Platform.isAndroid || Platform.isIOS;
-  static bool get supportsBatteryMonitoring => Platform.isAndroid || Platform.isIOS;
+  static bool get supportsBatteryMonitoring => (Platform.isAndroid || Platform.isIOS) && !CarConfig.isCar;
 }
 
 class DanmakuManager {
@@ -1388,6 +1390,14 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
 
   Future<void> toggleFullScreen() async {
     if (_fullscreenTransitioning) return;
+    if (CarConfig.isCar && Platform.isAndroid) {
+      if (GlobalPlayerService.instance.player.isWindowFullscreen.value ||
+          (!GlobalPlayerService.instance.player.isSystemFullscreen.value &&
+              !CarWindowService.instance.state.value.canUseImmersive)) {
+        toggleWindowFullScreen();
+        return;
+      }
+    }
     _fullscreenTransitioning = true;
     showLocked.value = false;
     stopHideController();
@@ -1419,6 +1429,9 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   /// downward swipe; entering the regular fullscreen squeezed the landscape
   /// control row into the portrait width (upstream #886).
   Future<void> toggleFullScreenFromGesture() async {
+    if (CarConfig.isCar) {
+      return toggleFullScreen();
+    }
     if (_livePlayController.state.value.ui.screenMode == VideoMode.portraitFullscreen) {
       return exitPortraitFullScreen();
     }

@@ -12,6 +12,8 @@ import 'package:pure_live/core/config/room_card_settings_controller.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dart';
+import 'package:pure_live/core/car/car_cache_bucket.dart';
+import 'package:pure_live/core/car/car_config.dart';
 
 double _roomTagTextScale(BuildContext context) {
   final style = AppTextStyles.t13;
@@ -79,7 +81,8 @@ class RoomCard extends StatelessWidget {
           final logicalWidth = constraints.maxWidth.isFinite
               ? constraints.maxWidth
               : MediaQuery.sizeOf(context).width / 2;
-          final cacheWidth = (logicalWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(240, 720).toInt();
+          final rawCacheWidth = (logicalWidth * MediaQuery.devicePixelRatioOf(context)).round();
+          final cacheWidth = CarConfig.isCar ? CarCacheBucket.snap(rawCacheWidth) : rawCacheWidth.clamp(240, 720).toInt();
 
           return CachedNetworkImage(
             imageUrl: coverUrl,

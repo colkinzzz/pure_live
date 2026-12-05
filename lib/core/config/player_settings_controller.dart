@@ -264,6 +264,8 @@ class PlayerSettingsController extends GetxController {
   final RxString portraitDanmakuModeName = hiveString('portraitDanmakuMode', PortraitDanmakuMode.followGlobal.name);
   final RxBool rememberPortraitRoomOverride = hiveBool('rememberPortraitRoomOverride', true);
   final RxBool showPortraitDiagnostics = hiveBool('showPortraitDiagnostics', false);
+  final RxBool carDuckOnNavigation = hiveBool('carDuckOnNavigation', false);
+  final RxBool carStereoDownmix = hiveBool('carStereoDownmix', true);
   final RxString _portraitRoomOverridesRaw = hiveString('portraitRoomOverrides', '{}');
   final RxMap<String, String> portraitRoomOverrides = <String, String>{}.obs;
   final RxMap<String, String> _sessionPortraitRoomOverrides = <String, String>{}.obs;
@@ -371,6 +373,7 @@ class PlayerSettingsController extends GetxController {
     videoHardwareDecoder.listen((_) => dispatch());
     videoOutputDriver.listen((_) => dispatch());
     customPlayerOutput.listen((_) => dispatch());
+    carStereoDownmix.listen((_) => outputSettingsDispatcher?.call(rebuild: false));
   }
 
   void _normalizeMpvSettingsForPlatform(TargetPlatform platform) {
@@ -515,6 +518,8 @@ class PlayerSettingsController extends GetxController {
       'rememberPortraitRoomOverride': rememberPortraitRoomOverride.v,
       'showPortraitDiagnostics': showPortraitDiagnostics.v,
       'portraitRoomOverrides': Map<String, String>.from(portraitRoomOverrides),
+      'carDuckOnNavigation': carDuckOnNavigation.v,
+      'carStereoDownmix': carStereoDownmix.v,
     };
   }
 
@@ -582,6 +587,8 @@ class PlayerSettingsController extends GetxController {
       ),
       'rememberPortraitRoomOverride': typed<bool>(json['rememberPortraitRoomOverride'] ?? true),
       'showPortraitDiagnostics': typed<bool>(json['showPortraitDiagnostics'] ?? false),
+      'carDuckOnNavigation': typed<bool>(json['carDuckOnNavigation'] ?? false),
+      'carStereoDownmix': typed<bool>(json['carStereoDownmix'] ?? true),
     };
   }
 
@@ -614,6 +621,8 @@ class PlayerSettingsController extends GetxController {
     portraitDanmakuModeName.v = parsed['portraitDanmakuModeName'];
     rememberPortraitRoomOverride.v = parsed['rememberPortraitRoomOverride'];
     showPortraitDiagnostics.v = parsed['showPortraitDiagnostics'];
+    carDuckOnNavigation.v = parsed['carDuckOnNavigation'];
+    carStereoDownmix.v = parsed['carStereoDownmix'];
     portraitRoomOverrides.assignAll(parsed['portraitRoomOverrides']);
     _persistPortraitRoomOverrides();
     engineOutputsFromJson(json['engineOutputs']);
@@ -683,6 +692,8 @@ class PlayerSettingsController extends GetxController {
       'rememberPortraitRoomOverride': player['rememberPortraitRoomOverride'] ?? true,
       'showPortraitDiagnostics': player['showPortraitDiagnostics'] ?? false,
       'portraitRoomOverrides': player['portraitRoomOverrides'] ?? {},
+      'carDuckOnNavigation': player['carDuckOnNavigation'] ?? false,
+      'carStereoDownmix': player['carStereoDownmix'] ?? true,
     };
   }
 

@@ -4,6 +4,8 @@ import 'package:pure_live/core/platform/platform_utils.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/car/car_grid_policy.dart';
 
 @visibleForTesting
 bool shouldWrapFavoritePullToRefresh({required double viewportWidth, required bool isMobilePlatform}) {
@@ -33,13 +35,15 @@ class RoomGridView extends GetView<FavoriteController> {
       builder: (context, constraint) {
         final width = constraint.maxWidth;
         return Obx(() {
-          final dense = SettingsService.to.app.enableDenseFavorites.v;
+          final dense = CarConfig.isCar ? false : SettingsService.to.app.enableDenseFavorites.v;
           final spacing = SettingsService.to.theme.crossAxisSpacing.v;
           final mainAxisSpacing = SettingsService.to.theme.mainAxisSpacing.v;
           final roomCardAppearance = SettingsService.to.roomCard.resolve();
           final isVerifyingFavorites = controller.isVerifyingFavorites.value;
-          var crossAxisCount = width > 1280 ? 4 : (width > 960 ? 3 : (width > 640 ? 2 : 1));
-          if (dense) {
+          var crossAxisCount = CarConfig.isCar
+              ? CarGridPolicy.roomCrossAxisCount(width)
+              : (width > 1280 ? 4 : (width > 960 ? 3 : (width > 640 ? 2 : 1)));
+          if (!CarConfig.isCar && dense) {
             crossAxisCount = width > 1280 ? 5 : (width > 960 ? 4 : (width > 640 ? 3 : 2));
           }
 

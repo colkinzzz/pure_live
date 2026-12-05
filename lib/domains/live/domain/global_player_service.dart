@@ -6,6 +6,7 @@ import 'package:pure_live/core/player/core/live_audio_service.dart';
 import 'package:pure_live/domains/live/domain/live_player_facade.dart';
 import 'package:pure_live/domains/live/domain/playback_source_interceptor.dart';
 import 'package:pure_live/core/player/models/player_engine.dart';
+import 'package:pure_live/get/get.dart';
 
 class GlobalPlayerService {
   GlobalPlayerService._();
@@ -21,6 +22,7 @@ class GlobalPlayerService {
 
   LivePlayerFacade get player => playerManager;
   bool _initialized = false;
+  final RxBool initializedObs = false.obs;
   Future<void>? _initializationFuture;
 
   bool get initialized => _initialized;
@@ -56,6 +58,7 @@ class GlobalPlayerService {
       prepareAudioOnlyVideoRestore: () => playerManager.setAudioOnly(false),
     )..start();
     _initialized = true;
+    initializedObs.value = true;
     log("GlobalPlayerService: kernel facade ready.", name: "GlobalPlayerService");
   }
 
@@ -65,6 +68,7 @@ class GlobalPlayerService {
     await floating.closeAppFloating();
     await playerManager.dispose();
     _initialized = false;
+    initializedObs.value = false;
     log("GlobalPlayerService: Disposed.", name: "GlobalPlayerService");
   }
 }

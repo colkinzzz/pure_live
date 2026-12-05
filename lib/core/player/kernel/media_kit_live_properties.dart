@@ -9,6 +9,7 @@ import 'package:pure_live/core/player/core/playback_proxy_policy.dart';
 import 'package:pure_live/core/player/core/playback_source_hints.dart';
 import 'package:pure_live/core/player/super_resolution.dart';
 import 'package:media_core_media_kit/media_core_media_kit.dart' as mkv;
+import 'package:pure_live/core/car/car_config.dart';
 import 'package:pure_live/core/index.dart';
 
 /// mpv properties for live rooms, owned by the app.
@@ -71,10 +72,12 @@ abstract final class MediaKitLiveProperties {
       'framedrop': 'decoder+vo',
     };
 
-    if (_lowEnd) {
-      properties['audio-buffer'] = '0.4';
+    if (_lowEnd || (CarConfig.isCar && Platform.isAndroid)) {
       properties['stream-lavf-o'] =
           'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=2';
+    }
+    if (_lowEnd) {
+      properties['audio-buffer'] = '0.4';
     }
 
     if (Platform.isAndroid) {
@@ -186,6 +189,12 @@ abstract final class MediaKitLiveProperties {
     final audio = segment.audioOutputDriver;
     if (segment.customPlayerOutput && audio.trim().isNotEmpty && audio.trim() != 'auto') {
       options.add(EngineOption('ao', audio));
+    } else if (CarConfig.isCar && Platform.isAndroid) {
+      options.add(const EngineOption('ao', 'audiotrack,aaudio,opensles'));
+    }
+
+    if (CarConfig.isCar && Platform.isAndroid && SettingsService.to.player.carStereoDownmix.v) {
+      options.add(const EngineOption('audio-channels', 'stereo'));
     }
 
     return options;

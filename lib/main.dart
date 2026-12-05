@@ -24,8 +24,16 @@ import 'package:pure_live/domains/live/data/link/shared_live_link_opener.dart';
 import 'package:pure_live/domains/iptv/data/services/iptv_import_manager.dart';
 import 'package:pure_live/domains/wallpaper/domain/background_controller.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/car/car_window_service.dart';
+import 'package:pure_live/core/car/scaled_binding.dart';
+import 'package:pure_live/core/car/widgets/car_viewport.dart';
 
 void main(List<String> args) async {
+  if (CarConfig.isCar) {
+    ScaledWidgetsFlutterBinding.ensureInitialized(scaleFactor: CarConfig.defaultUiScale);
+  }
+
   // Flutter abbreviates every framework error after the first one. In release
   // builds that abbreviation hides the actual exception behind a diagnostics
   // node, making a grey player surface impossible to diagnose from logcat.
@@ -35,6 +43,10 @@ void main(List<String> args) async {
   };
 
   await AppInitializer().initialize(args);
+
+  if (CarConfig.isCar) {
+    ScaledWidgetsFlutterBinding.tryUpdateScaleFactor(SettingsService.to.app.carUiScale.v);
+  }
 
   runApp(
     EasyLocalization(
@@ -252,8 +264,35 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
                   resultWidget = DesktopManager.buildWithTitleBar(resultWidget);
                 }
                 resultWidget = AppBackgroundLayer(child: resultWidget);
+                final scaledMediaQuery = MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(currentFactor),
+                );
+                if (CarConfig.isCar) {
+                  final content = resultWidget;
+                  return MediaQuery(
+                    data: scaledMediaQuery,
+                    child: Obx(() {
+                      final carWindow = CarWindowService.instance.state.value;
+                      final playerReady = GlobalPlayerService.instance.initializedObs.value;
+                      final isSystemFullscreen =
+                          playerReady && GlobalPlayerService.instance.player.isSystemFullscreen.value;
+                      final uiScale = CarConfig.clampUiScale(SettingsService.to.app.carUiScale.v);
+                      final minimumTop = !isSystemFullscreen && carWindow.supported
+                          ? carWindow.insetTop / uiScale
+                          : 0.0;
+                      final minimumBottom = !isSystemFullscreen && carWindow.supported
+                          ? carWindow.insetBottom / uiScale
+                          : 0.0;
+                      return CarViewport(
+                        minimumTop: minimumTop,
+                        minimumBottom: minimumBottom,
+                        child: content,
+                      );
+                    }),
+                  );
+                }
                 return MediaQuery(
-                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(currentFactor)),
+                  data: scaledMediaQuery,
                   child: resultWidget,
                 );
               },

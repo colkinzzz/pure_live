@@ -9,6 +9,7 @@ import 'package:pure_live/core/config/app_settings_controller.dart';
 import 'package:pure_live/core/config/player_settings_controller.dart';
 import 'package:pure_live/features/settings/pages/portrait_live_settings_page.dart';
 import 'package:pure_live/features/settings/pages/audience_metric_settings_page.dart';
+import 'package:pure_live/core/car/car_config.dart';
 
 typedef SleepTimerConfigurator = Future<void> Function({required bool enabled, required int minutes});
 typedef SleepPermissionRequester = Future<bool> Function();
@@ -76,6 +77,43 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
         physics: const PureLiveScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         children: [
+          if (CarConfig.isCar) ...[
+            context.buildGroupTitle(i18n('car_settings')),
+            context.buildModernCard([
+              Obx(() {
+                final scale = CarConfig.clampUiScale(SettingsService.to.app.carUiScale.v);
+                return context.buildSliderTile(
+                  context,
+                  icon: Remix.aspect_ratio_line,
+                  title: i18n('car_ui_scale'),
+                  subtitle: i18n('car_ui_scale_subtitle'),
+                  value: scale,
+                  min: CarConfig.minUiScale,
+                  max: CarConfig.maxUiScale,
+                  displayValue: '${scale.toStringAsFixed(2)}x',
+                  onChanged: (val) {
+                    final stepped = (val * 20).round() / 20.0;
+                    SettingsService.to.app.carUiScale.v = CarConfig.clampUiScale(stepped);
+                  },
+                );
+              }),
+              context.buildSwitchTile(
+                icon: Remix.navigation_line,
+                title: i18n('car_duck_on_navigation'),
+                subtitle: i18n('car_duck_on_navigation_subtitle'),
+                isLong: true,
+                value: SettingsService.to.player.carDuckOnNavigation,
+              ),
+              context.buildSwitchTile(
+                icon: Remix.headphone_line,
+                title: i18n('car_stereo_downmix'),
+                subtitle: i18n('car_stereo_downmix_subtitle'),
+                isLong: true,
+                value: SettingsService.to.player.carStereoDownmix,
+              ),
+            ]),
+            const SizedBox(height: 20),
+          ],
           context.buildGroupTitle(i18n("audio_settings")),
           context.buildModernCard([
             context.buildSwitchTile(
@@ -169,7 +207,7 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Get.to(() => const AudienceMetricSettingsPage()),
             ),
-            if (_isAndroid)
+            if (_isAndroid && !CarConfig.isCar)
               context.buildSwitchTile(
                 icon: Remix.music_2_line,
                 title: i18n("enable_background_play"),
@@ -184,7 +222,7 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
                   widget.backgroundPlaybackTaskObserver?.call(task);
                 },
               ),
-            if (_isAndroid)
+            if (_isAndroid && !CarConfig.isCar)
               context.buildSwitchTile(
                 icon: Remix.moon_clear_line,
                 title: i18n('asmr_sleep_mode'),
@@ -196,7 +234,7 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
                 autoCommit: false,
                 onChanged: _changeAsmrSleepMode,
               ),
-            if (_isAndroid)
+            if (_isAndroid && !CarConfig.isCar)
               Obx(
                 () => context.buildTile(
                   icon: Remix.timer_2_line,
@@ -209,12 +247,13 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
                   onTap: _asmrDialogBusy ? null : _showAsmrSleepTimerDialog,
                 ),
               ),
-            context.buildSwitchTile(
-              title: i18n("exit_float_window"),
-              subtitle: i18n("exit_float_window_subtitle"),
-              value: SettingsService.to.player.floatPlay,
-              icon: Remix.picture_in_picture_2_line,
-            ),
+            if (!CarConfig.isCar)
+              context.buildSwitchTile(
+                title: i18n("exit_float_window"),
+                subtitle: i18n("exit_float_window_subtitle"),
+                value: SettingsService.to.player.floatPlay,
+                icon: Remix.picture_in_picture_2_line,
+              ),
             if (_isWindows)
               context.buildSwitchTile(
                 title: i18n('windows_pip_always_on_top'),

@@ -27,6 +27,8 @@ import 'package:pure_live/domains/live/presentation/playback/widgets/video_playe
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 import 'package:pure_live/shared/platforms/current_live_room.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/car/car_network_policy.dart';
 
 typedef StreamSourceOpener = Future<void> Function(
   String url,
@@ -201,6 +203,10 @@ class PlayerController extends GetxController {
   int _streamSelectionEpoch = 0;
   int _lastSourceCommitRevision = 0;
   final RxBool isStreamSwitching = false.obs;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  final CarRecoveryBudget _carRecoveryBudget = CarRecoveryBudget();
+  Timer? _carReconnectTimer;
+  bool _wasOffline = false;
 
   LivePlayController get _videoSessionController {
     final host = _main;
@@ -284,6 +290,8 @@ class PlayerController extends GetxController {
     _loadEpoch++;
     _qualityCancel?.cancel();
     _qualityCancel = null;
+    _carReconnectTimer?.cancel();
+    _carReconnectTimer = null;
   }
 
   bool _isLoadCurrent(int epoch, LiveRoom liveroom, Site site) {
@@ -405,6 +413,9 @@ class PlayerController extends GetxController {
       return;
     }
     _lastSourceCommitRevision = commit.revision;
+    _carRecoveryBudget.reset();
+    _carReconnectTimer?.cancel();
+    _carReconnectTimer = null;
     final selection = commit.selection;
     _main.updatePlayer(
       qualites: selection?.qualities,
@@ -645,7 +656,15 @@ class PlayerController extends GetxController {
     final List<ConnectivityResult> connectivityResult = await (Connectivity().checkConnectivity());
     if (!isCurrent()) return;
 
-    if (connectivityResult.contains(ConnectivityResult.mobile)) {
+    final useCellular = CarConfig.isCar
+        ? CarNetworkPolicy.shouldUseCellularQuality(
+            hasWifi: connectivityResult.contains(ConnectivityResult.wifi),
+            hasEthernet: connectivityResult.contains(ConnectivityResult.ethernet),
+            hasMobile: connectivityResult.contains(ConnectivityResult.mobile),
+          )
+        : connectivityResult.contains(ConnectivityResult.mobile);
+
+    if (useCellular) {
       userPrefer = SettingsService.to.player.resolvedPreferResolutionCellular;
     } else {
       userPrefer = SettingsService.to.player.resolvedPreferResolution;
@@ -937,10 +956,34 @@ class PlayerController extends GetxController {
     }
   }
 
-  @override
+  void _handleCarConnectivityChanged(List<ConnectivityResult> results) {
+    if (!CarConfig.isCar || _closed || isClosed || _main.isClosed) return;
+    final offline = results.isEmpty || results.every((result) => result == ConnectivityResult.none);
+    if (offline) {
+      _wasOffline = true;
+      return;
+    }
+    if (!_wasOffline) return;
+    _wasOffline = false;
+    if (currentRoom == null || _state.player.videoController == null || isStreamSwitching.value) return;
+    final manager = _streamPlayerManager ?? GlobalPlayerService.instance.player;
+    if (!manager.hasError.value && manager.isPlayingNow) return;
+
+    _carReconnectTimer?.cancel();
+    final delay = _carRecoveryBudget.nextDelay();
+    _carReconnectTimer = Timer(delay, () {
+      _carReconnectTimer = null;
+      if (_closed || isClosed || _main.isClosed || currentRoom == null) return;
+      unawaited(_videoSessionController.onInitPlayerState(reloadDataType: ReloadDataType.refresh));
+    });
+  }
+
   @override
   void onInit() {
     CurrentLiveRoom.provider = () => currentRoom;
+    if (CarConfig.isCar) {
+      _connectivitySub = Connectivity().onConnectivityChanged.listen(_handleCarConnectivityChanged);
+    }
     super.onInit();
   }
 
@@ -949,6 +992,8 @@ class PlayerController extends GetxController {
     _closed = true;
     _streamSelectionEpoch++;
     isStreamSwitching.value = false;
+    unawaited(_connectivitySub?.cancel());
+    _connectivitySub = null;
     invalidateLoad();
     super.onClose();
   }

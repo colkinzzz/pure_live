@@ -2652,5 +2652,12 @@
   "player_pause": "Pause",
   "player_back_to_room": "Back to the room",
   "account_email_undisclosed": "No email shared",
-  "live_sc_read_failed": "Super Chat lookup failed"
+  "live_sc_read_failed": "Super Chat lookup failed",
+  "car_settings": "Automotive Adaptation",
+  "car_ui_scale": "Car UI Scale",
+  "car_ui_scale_subtitle": "Uniformly scales typography, icons, and touch targets for 160dpi head units",
+  "car_duck_on_navigation": "Duck Volume on Navigation",
+  "car_duck_on_navigation_subtitle": "Off for headrest navigation; on lowers live audio to 35% during cabin prompts",
+  "car_stereo_downmix": "Stereo Safe Downmix",
+  "car_stereo_downmix_subtitle": "Downmix multi-channel audio to stereo to prevent silent output on car audio routes"
 }

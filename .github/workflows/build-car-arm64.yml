@@ -1,0 +1,177 @@
+name: Build Car Android arm64-v8a
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - car-sa8295
+    paths-ignore:
+      - "README*.md"
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64:
+    name: Car Android arm64-v8a
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: zulu
+          java-version: "26"
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle*
+            android/**/gradle-wrapper.properties
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve packages
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate production AppConfig
+        run: |
+          dart run enven \
+            --env-files .env,.env.prod \
+            --class-name AppConfig
+
+      - name: Verify car contracts
+        run: dart tool/car_contract_test.dart
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run car widget tests
+        run: flutter test test/car/
+
+      - name: Configure Android signing
+        shell: bash
+        env:
+          CAR_KEYSTORE_BASE64: ${{ secrets.CAR_KEYSTORE_BASE64 }}
+          CAR_STORE_PASSWORD: ${{ secrets.CAR_STORE_PASSWORD }}
+          CAR_KEY_ALIAS: ${{ secrets.CAR_KEY_ALIAS }}
+          CAR_KEY_PASSWORD: ${{ secrets.CAR_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$CAR_KEYSTORE_BASE64" ]]; then
+            echo "$CAR_KEYSTORE_BASE64" | base64 --decode > android/app/car-release.jks
+            cat <<EOF > android/key.properties
+          storeFile=car-release.jks
+          storePassword=${CAR_STORE_PASSWORD}
+          keyAlias=${CAR_KEY_ALIAS}
+          keyPassword=${CAR_KEY_PASSWORD}
+          EOF
+          fi
+
+      - name: Build car arm64-v8a APK
+        env:
+          GRADLE_OPTS: -Dorg.gradle.configuration-cache=false
+        run: >-
+          flutter build apk --release --split-per-abi
+          --target-platform android-arm64
+          --dart-define=PURELIVE_CAR=true
+          --dart-define=PURELIVE_BUILD_SOURCE=github-car
+          --android-project-arg car=1
+          --no-pub
+
+      - name: Read version
+        id: version
+        uses: ./.github/actions/get-version
+
+      - name: Zeekr SA8295 APK compliance gate (align, ZIP_STORED, v1+v2+v3 sign, no MediaBrowserService)
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.artifact_version }}"
+          raw_apk=$(find build/app/outputs/flutter-apk -maxdepth 1 -name '*arm64-v8a*release.apk' -print -quit)
+          test -n "$raw_apk"
+
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          test -n "$build_tools"
+          echo "Using build-tools: $build_tools"
+
+          aligned_apk="PureLive_Car_${VERSION}_arm64-v8a-aligned.apk"
+          final_apk="PureLive_Car_${VERSION}_arm64-v8a.apk"
+          "$build_tools/zipalign" -f -P 16 4 "$raw_apk" "$aligned_apk"
+          "$build_tools/zipalign" -c -P 16 4 "$aligned_apk"
+
+          if [ -f android/key.properties ]; then
+            ks_file="android/app/$(grep -E '^storeFile=' android/key.properties | cut -d= -f2-)"
+            ks_pass="$(grep -E '^storePassword=' android/key.properties | cut -d= -f2-)"
+            key_alias="$(grep -E '^keyAlias=' android/key.properties | cut -d= -f2-)"
+            key_pass="$(grep -E '^keyPassword=' android/key.properties | cut -d= -f2-)"
+          else
+            ks_file="$HOME/.android/debug.keystore"
+            ks_pass="android"
+            key_alias="androiddebugkey"
+            key_pass="android"
+            if [ ! -f "$ks_file" ]; then
+              mkdir -p "$HOME/.android"
+              keytool -genkeypair -v -keystore "$ks_file" -storepass "$ks_pass" \
+                -alias "$key_alias" -keypass "$key_pass" -keyalg RSA -keysize 2048 \
+                -validity 10000 -dname "CN=PureLive Car,O=Android,C=US"
+            fi
+          fi
+
+          "$build_tools/apksigner" sign \
+            --ks "$ks_file" \
+            --ks-pass "pass:$ks_pass" \
+            --ks-key-alias "$key_alias" \
+            --key-pass "pass:$key_pass" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$final_apk" \
+            "$aligned_apk"
+
+          "$build_tools/apksigner" verify --verbose --print-certs "$final_apk"
+
+          manifest_dump=$("$build_tools/aapt2" dump xmltree "$final_apk" --file AndroidManifest.xml)
+          echo "$manifest_dump" | grep -q 'com.mystyle.purelive.car'
+          if echo "$manifest_dump" | grep -qE 'MediaBrowserService|com\.ryanheise\.audioservice\.AudioService'; then
+            echo "ERROR: Merged AndroidManifest.xml still exposes AudioService / MediaBrowserService!"
+            exit 1
+          fi
+
+          python3 - "$final_apk" << 'PYEOF'
+          import sys, zipfile, hashlib
+          apk = sys.argv[1]
+          with zipfile.ZipFile(apk, 'r') as z:
+              names = z.namelist()
+              so_abis = {n.split('/')[1] for n in names if n.startswith('lib/') and n.count('/') >= 2}
+              assert so_abis == {'arm64-v8a'}, f'Unexpected ABIs: {so_abis}'
+              for n in names:
+                  if n.endswith('.dex') or n == 'resources.arsc' or n.endswith('.so') or n.startswith('assets/dexopt/baseline.prof'):
+                      ct = z.getinfo(n).compress_type
+                      assert ct == zipfile.ZIP_STORED, f'{n} must be ZIP_STORED (got {ct})'
+                  if n.endswith('.dex'):
+                      hdr = z.read(n)[:8]
+                      assert hdr >= b'dex\n039\x00', f'{n} unexpected DEX header {hdr}'
+                      data = z.read(n)
+                      assert b'com.zeekr.mediacenter' not in data, f'{n} contains unwanted zeekr mediacenter binding'
+          with open(apk, 'rb') as f:
+              sha = hashlib.sha256(f.read()).hexdigest()
+          print(f'SA8295 APK Gate PASSED: {apk} | SHA-256: {sha}')
+          PYEOF
+
+      - name: Upload arm64-v8a APK
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          archive: false
+          name: PureLive-Car-arm64-v8a
+          path: PureLive_Car_*_arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 7

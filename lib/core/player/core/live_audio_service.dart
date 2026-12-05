@@ -7,6 +7,7 @@ import 'package:pure_live/core/player/core/background_playback_policy.dart';
 import 'package:pure_live/core/player/core/background_playback_service.dart';
 import 'package:pure_live/core/player/core/playback_lifecycle_coordinator.dart';
 import 'package:pure_live/core/config/app_settings_controller.dart';
+import 'package:pure_live/core/car/car_config.dart';
 
 class LiveAudioService {
   LiveAudioService._();
@@ -17,11 +18,13 @@ class LiveAudioService {
 
   static bool get isSleepSessionActive => BackgroundPlaybackService.sleepSessionActive;
 
-  static bool get shouldContinueInBackground => BackgroundPlaybackPolicy.shouldContinue(
-    backgroundPlaybackEnabled: SettingsService.to.app.enableBackgroundPlay.v,
-    sleepSessionActive: isSleepSessionActive,
-    audioOnlySessionActive: BackgroundPlaybackService.audioOnlySessionActive,
-  );
+  static bool get shouldContinueInBackground =>
+      !CarConfig.isCar &&
+      BackgroundPlaybackPolicy.shouldContinue(
+        backgroundPlaybackEnabled: SettingsService.to.app.enableBackgroundPlay.v,
+        sleepSessionActive: isSleepSessionActive,
+        audioOnlySessionActive: BackgroundPlaybackService.audioOnlySessionActive,
+      );
 
   static void configurePlaybackCommands({
     required Future<void> Function() play,
@@ -80,16 +83,18 @@ class LiveAudioService {
     _sleepTimer = null;
   }
 
-  static Future<void> configureBackgroundPlayback({required bool enabled}) {
+  static Future<void> configureBackgroundPlayback({required bool enabled}) async {
+    if (CarConfig.isCar) return;
     return BackgroundPlaybackService.setKeepAlive(enabled);
   }
 
   static Future<void> syncKeepAlive() {
+    if (CarConfig.isCar) return Future<void>.value();
     return configureBackgroundPlayback(enabled: SettingsService.to.app.enableBackgroundPlay.v);
   }
 
   static Future<bool> requestPlatformPermissions() async {
-    if (!Platform.isAndroid) return true;
+    if (!Platform.isAndroid || CarConfig.isCar) return true;
 
     if (await Permission.notification.status != PermissionStatus.granted) {
       bool confirm = await _showExplainDialog(

@@ -31,6 +31,8 @@ import 'package:pure_live/core/player/kernel/player_kernel_service.dart';
 import 'package:pure_live/core/platform/windows_multi_instance_launcher.dart';
 import 'package:pure_live/core/platform/initial_room_handoff.dart';
 import 'package:pure_live/core/config/migrations/settings_upgrade_migration.dart';
+import 'package:pure_live/core/car/car_config.dart';
+import 'package:pure_live/core/car/scaled_binding.dart';
 
 /// Keep decoded cover/avatar memory bounded independently from the encoded
 /// HTTP/disk cache. A 960x540 RGBA cover is roughly 2 MiB after decoding, so
@@ -39,6 +41,11 @@ import 'package:pure_live/core/config/migrations/settings_upgrade_migration.dart
 @visibleForTesting
 void configureDecodedImageCache({required bool desktop}) {
   final cache = PaintingBinding.instance.imageCache;
+  if (CarConfig.isCar) {
+    cache.maximumSize = CarConfig.decodedImageCacheCount;
+    cache.maximumSizeBytes = CarConfig.decodedImageCacheBytes;
+    return;
+  }
   cache.maximumSize = desktop ? 240 : 160;
   cache.maximumSizeBytes = (desktop ? 72 : 48) * 1024 * 1024;
 }
@@ -55,7 +62,11 @@ class AppInitializer {
   Future<void> initialize(List<String> args) async {
     if (_isInitialized) return;
 
-    WidgetsFlutterBinding.ensureInitialized();
+    if (CarConfig.isCar) {
+      ScaledWidgetsFlutterBinding.ensureInitialized(scaleFactor: CarConfig.defaultUiScale);
+    } else {
+      WidgetsFlutterBinding.ensureInitialized();
+    }
     configureDecodedImageCache(desktop: PlatformUtils.isDesktop);
     final String instanceId = WindowsMultiInstanceLauncher.instanceIdFromArgs(args);
     InitialRoomHandoff.offer(WindowsMultiInstanceLauncher.roomFromArgs(args));
