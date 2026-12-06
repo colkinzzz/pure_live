@@ -11,7 +11,7 @@ import 'package:flutter/widgets.dart';
 /// Adapted from scaled_app / PiliPlus-Car so both rendered widgets and hit-test
 /// pointer coordinates scale uniformly without clipping or touch offset drift.
 class ScaledWidgetsFlutterBinding extends WidgetsFlutterBinding {
-  ScaledWidgetsFlutterBinding._({this._scaleFactor = 1.0});
+  ScaledWidgetsFlutterBinding._({double scaleFactor = 1.0}) : _scaleFactor = scaleFactor;
 
   double _scaleFactor;
   double devicePixelRatioScaled = 1.0;

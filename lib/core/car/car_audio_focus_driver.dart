@@ -3,7 +3,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:audio_session/audio_session.dart';
-import 'package:media_core/media_core.dart';
+import 'package:media_core/media_core.dart' show KernelAudioDriver, PlayerHandle;
 import 'package:pure_live/core/car/car_audio_focus_policy.dart';
 import 'package:pure_live/core/car/car_config.dart';
 
