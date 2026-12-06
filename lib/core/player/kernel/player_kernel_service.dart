@@ -117,7 +117,7 @@ class PlayerKernelService {
     }
     if (CarConfig.isCar && Platform.isAndroid) {
       final carDriver = CarAudioFocusDriver(
-        duckOnNavigation: () => SettingsService.to.player.carDuckOnNavigation.v,
+        duckOnNavigation: () => SettingsService.to.player.carDuckOnNavigation.value,
       );
       await carDriver.initialize();
       PlayerKernel.audioDriverFactory = () => carDriver;
